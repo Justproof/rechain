@@ -44,5 +44,8 @@
   "_banned_phrases": "optional: a Markdown ban list with fenced banned-hard, banned-once and banned-allow blocks (format in the skill README), relative to the project root; the checker scans every draft against it. null falls back to a built-in hard list's quick scan",
 
   "stop_reason_class": "App\\Support\\RefreshPostTarget",
-  "_stop_reason_class": "optional: a class with static stopReason(string $slug, string $content): ?string; null to skip"
+  "_stop_reason_class": "optional: a class with static stopReason(string $slug, string $content): ?string; null to skip",
+
+  "extra_checks": [],
+  "_extra_checks": "optional: project checks run against the local row, each {\"name\", \"command\", \"stop\"} with {slug} replaced in command. Triage prints a == name == block per check and stops with \"stop: {stop}\" when one exits non-zero; app:post-rewrite-migration refuses the same way unless --skip-checks. Example: {\"name\": \"content images\", \"command\": \"php artisan app:content-image-check {slug}\", \"stop\": \"a content image is stale\"}"
 }

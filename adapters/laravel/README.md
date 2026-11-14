@@ -53,6 +53,7 @@ Add `storage_dir` to `.gitignore` if it is not already under an ignored path. Ne
 | `ledger_path`                                                                                             | no       | JSON list of past rewrites by slug. Null to skip.                                                      |
 | `banned_phrases`                                                                                          | no       | Your ban list (format in the skill README), relative to the project root. The checker scans every draft against it. Null to use the built-in quick scan.|
 | `stop_reason_class`                                                                                       | no       | A class with `static stopReason(string $slug, string $content): ?string`. Null to skip.                |
+| `extra_checks`                                                                                            | no       | A list of `{"name", "command", "stop"}` run against the local row with `{slug}` replaced. Triage prints a `== name ==` block per check and stops with `stop: {stop}` when one exits non-zero; the generator refuses the same way unless `--skip-checks`. Empty or absent to skip. |
 
 Keys starting with `_` are comments and are ignored.
 

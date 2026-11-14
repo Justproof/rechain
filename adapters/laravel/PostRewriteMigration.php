@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 
 /**
  * Write one hash-guarded, reversible rewrite migration for a post: the after
@@ -33,7 +34,8 @@ class PostRewriteMigration extends Command
                             {--expect-hash= : SHA-256 of the production content recorded at triage; refuses on mismatch}
                             {--name=refresh : Suffix for the migration file name}
                             {--summary= : First paragraph of the migration docblock}
-                            {--path= : Directory to write into; defaults to database/migrations}';
+                            {--path= : Directory to write into; defaults to database/migrations}
+                            {--skip-checks : Do not run the extra_checks in .claude/rechain.json (for a change set that fixes what they flag in the same commit)}';
 
     protected $description = 'Generate a hash-guarded rewrite migration from the edited local post row and the captured production row';
 
@@ -99,6 +101,10 @@ class PostRewriteMigration extends Command
         if ($beforeBody === $afterBody) {
             $this->error("The local {$slug} body matches production; there is nothing to migrate.");
 
+            return self::FAILURE;
+        }
+
+        if (! $this->option('skip-checks') && ! $this->extraChecksPass($slug)) {
             return self::FAILURE;
         }
 
@@ -181,5 +187,31 @@ class PostRewriteMigration extends Command
     private function export(mixed $value): string
     {
         return $value === null ? 'null' : var_export((string) $value, true);
+    }
+
+    /**
+     * Runs each extra_checks row from .claude/rechain.json against the edited
+     * local row, with {slug} replaced, and refuses on the first that exits
+     * non-zero, printing its output and its stop reason.
+     */
+    private function extraChecksPass(string $slug): bool
+    {
+        foreach ((array) config('rechain.extra_checks', []) as $check) {
+            if (! is_array($check) || ! is_string($check['command'] ?? null)) {
+                continue;
+            }
+
+            $name = (string) ($check['name'] ?? $check['command']);
+            $result = Process::path(base_path())->run(str_replace('{slug}', escapeshellarg($slug), $check['command']));
+
+            if (! $result->successful()) {
+                $this->line(rtrim($result->output().$result->errorOutput()));
+                $this->error("Refusing: {$name}: ".($check['stop'] ?? 'the check failed').'. Fix it, or pass --skip-checks when this change set fixes it in the same commit.');
+
+                return false;
+            }
+        }
+
+        return true;
     }
 }

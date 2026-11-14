@@ -143,6 +143,25 @@ else
 fi
 echo "$ANCHORS"
 
+# --- extra checks -----------------------------------------------------------------
+# Each extra_checks row is {name, command, stop}; {slug} in command is replaced.
+# A command that exits non-zero stops the verdict with its stop reason.
+EXTRA_STOP=""
+EXTRA_COUNT="$(jq -r '(.extra_checks // []) | length' "$CFG")"
+for ((i = 0; i < EXTRA_COUNT; i++)); do
+    CHECK_NAME="$(jq -r ".extra_checks[$i].name // \"check $i\"" "$CFG")"
+    CHECK_CMD="$(jq -r ".extra_checks[$i].command // empty" "$CFG")"
+    CHECK_STOP="$(jq -r ".extra_checks[$i].stop // \"$CHECK_NAME failed\"" "$CFG")"
+    [ -n "$CHECK_CMD" ] || continue
+    section "$CHECK_NAME"
+    if CHECK_OUT="$(bash -c "${CHECK_CMD//\{slug\}/$SLUG}" 2>&1)"; then
+        [ -z "$CHECK_OUT" ] || echo "$CHECK_OUT"
+    else
+        [ -z "$CHECK_OUT" ] || echo "$CHECK_OUT"
+        [ -n "$EXTRA_STOP" ] || EXTRA_STOP="stop: $CHECK_STOP"
+    fi
+done
+
 # --- ledger and search data ---------------------------------------------------------
 section "ledger"
 if [ -n "$LEDGER" ] && [ -f "$LEDGER" ] && jq -e --arg s "$SLUG" 'any(.[]; .slug == $s)' "$LEDGER" >/dev/null; then
@@ -167,6 +186,8 @@ if [ -n "$STOP_REASON" ]; then
     VERDICT="stop: nothing to refresh, $STOP_REASON"
 elif grep -q '^MISS' <<<"$ANCHORS"; then
     VERDICT="stop: a widget anchor no longer matches the local copy (MISS above)"
+elif [ -n "$EXTRA_STOP" ]; then
+    VERDICT="$EXTRA_STOP"
 fi
 if [ "$PROD" -eq 1 ]; then
     section "production ($PROD_HOST)"
