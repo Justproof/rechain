@@ -42,7 +42,7 @@ Run it after the three chain tests, on the last block of the piece and on each o
 
 1. **Which of the three?** Say it in one word. If the answer is "none, it describes the system", the chain stops one link short.
 2. **Whose terms?** The sentence should survive being read to someone who does not know what the tool is. "So the report runs in 4 seconds" passes for a practitioner; the owner line needs "so the Monday numbers are there before the coffee is".
-3. **Earned?** Trace the payoff back up the chain. Every link down to it must already be on the page. If the payoff needs a fact the piece does not carry, that is a new fact, not a joint.
+3. **Earned?** Trace the payoff back up the chain. Every link down to it must already be on the page. If the payoff needs a fact the piece does not carry, that is a new fact, not a joint. [`premise.md`](premise.md) has the three tests for this step: because, scope and status.
 
 ## In a rechain
 

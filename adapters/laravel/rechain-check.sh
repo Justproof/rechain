@@ -5,10 +5,12 @@
 # causal-chain rule, the banned-phrase scan and British spellings,
 # and the local row's meta description and hero alt. With --first-words it
 # prints the first clause of every paragraph per H2 instead, which is the
-# first-words test laid out for reading.
+# first-words test laid out for reading. With --closes it prints the last two
+# sentences of each section with the words that widen a claim marked, which is
+# the scope test from docs/premise.md laid out for reading.
 #
 # Usage:
-#   scripts/rechain-check.sh {slug | /blog/... URL} [--first-words] [--no-meta]
+#   scripts/rechain-check.sh {slug | /blog/... URL} [--first-words | --closes] [--no-meta]
 #
 # Reads {storage_dir}/{slug}/draft.html against before.html, writing before.html
 # from prod-row.json (saved by refresh-post-triage.sh) when it is missing. The
@@ -72,8 +74,9 @@ META=1
 while [ $# -gt 0 ]; do
     case "$1" in
         --first-words) MODE="first-words"; shift ;;
+        --closes)      MODE="closes"; shift ;;
         --no-meta)     META=0; shift ;;
-        -h|--help)     sed -n '3,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+        -h|--help)     sed -n '3,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
         -*)            die "unknown argument: $1" ;;
         *)             SLUG="$1"; shift ;;
     esac
@@ -98,13 +101,23 @@ fi
 
 cd "$ROOT"
 
-if [ "$MODE" = "first-words" ]; then
-    php "$CHECK" "$BEFORE" "$DRAFT" first-words
+if [ "$MODE" = "first-words" ] || [ "$MODE" = "closes" ]; then
+    php "$CHECK" "$BEFORE" "$DRAFT" "$MODE"
     exit 0
 fi
 
 STATUS=0
 php "$CHECK" "$BEFORE" "$DRAFT" checks ${BANNED_ARGS[@]+"${BANNED_ARGS[@]}"} || STATUS=$?
+
+# The stand-alone half of the vague-words rule (App\Support\VagueWords): no
+# "it", "it's" or "its" where a reader lands without the sentence before.
+# A project without that class skips the scan.
+if php -r 'require $argv[1]; exit(class_exists("App\\Support\\VagueWords") ? 0 : 1);' -- "$ROOT/vendor/autoload.php" 2>/dev/null; then
+    echo
+    echo "== stand-alone it/its (headings, captions, cells, FAQ questions, TL;DR, paragraph openers) =="
+    STAND_ALONE="$(php -r 'require $argv[1]; foreach (App\Support\VagueWords::standAloneProblems((string) file_get_contents($argv[2])) as $p) { echo $p, "\n"; }' -- "$ROOT/vendor/autoload.php" "$DRAFT")"
+    if [ -n "$STAND_ALONE" ]; then echo "$STAND_ALONE"; STATUS=1; else echo none; fi
+fi
 
 # The published-row filter, as a PHP where() chain fragment (empty when the config has no status column).
 WHERE="where('$SLUG_COL', '$SLUG')"
@@ -117,6 +130,7 @@ if [ "$META" = 1 ] && [ -n "$META_COL" ]; then
         \$m = (string) DB::table('$TABLE')->$WHERE->orderBy('id')->value('$META_COL');
         \$sentences = count(array_filter(preg_split('/(?<=[.!?])\s+/', trim(\$m))));
         printf(\"%s\n%d chars, %d sentence(s)%s%s\n\", \$m, strlen(\$m), \$sentences, strlen(\$m) > 160 ? '  OVER 160' : '', \$sentences === 2 ? '' : '  not two sentences');
+        echo class_exists('App\\Support\\VagueWords') ? (App\\Support\\VagueWords::metaProblem('meta description', \$m) ?? '') : '';
     " 2>/dev/null | sed '/^$/d'
 fi
 

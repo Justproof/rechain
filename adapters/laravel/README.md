@@ -76,7 +76,7 @@ cp $DIR/before.html $DIR/draft.html
 cp ~/.claude/skills/rechain/scripts/rechain-edits.stub.php $DIR/chain-edits.php
 ```
 
-`scripts/rechain-check.sh {slug} --first-words` and `scripts/rechain-check.sh {slug}` wrap the global checker with your storage dir and add the live meta description and hero alt from the local row.
+`scripts/rechain-check.sh {slug} --first-words`, `scripts/rechain-check.sh {slug} --closes` and `scripts/rechain-check.sh {slug}` wrap the global checker with your storage dir and add the live meta description and hero alt from the local row.
 
 ### 5. Load
 

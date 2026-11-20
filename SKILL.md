@@ -29,7 +29,7 @@ A rechain changes where the paragraphs sit and how they join, not what they say.
 
 **Target:** one article, as HTML. One article per run. The owner reads the draft on their own site and says when it ships.
 
-**Rule:** `~/.claude/skills/rechain/docs/causal-chain.md` for the joints, and `~/.claude/skills/rechain/docs/reader-payoff.md` for what the last "so" has to name. Read both first, every run.
+**Rule:** `~/.claude/skills/rechain/docs/causal-chain.md` for the joints, and `~/.claude/skills/rechain/docs/reader-payoff.md` for what the last "so" has to name, and `~/.claude/skills/rechain/docs/premise.md` for what a "so" has to stand on. Read all three first, every run.
 
 **Sibling skills:** [compound-skills](https://github.com/Justproof/compound-skills). Its `compound-engineering` review step sends prose here when a change adds or rewrites something read in order, and its `prd-bake` writes the PRDs that build plans start from. When a run here turns up a lesson about the rule itself, `compound-engineering` step 4 says where to record it.
 
@@ -39,7 +39,8 @@ A rechain changes where the paragraphs sit and how they join, not what they say.
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `docs/causal-chain.md`           | The rule: every block is a "so" or a "but" on the one before it; where the chain starts and ends; how it applies by block; the three tests                |
 | `docs/reader-payoff.md`          | What the chain ends on: the last "so" names a solution, a convenience or an experience in the reader's terms; the payoff test |
-| `scripts/rechain-check.php`      | The mechanical half: invariant counts, label test, paragraph-opener tally, the banned-phrase scan (`--banned=FILE`), British spellings; `first-words` and `british` modes |
+| `docs/premise.md`                | What a "so" stands on: a conclusion is earned, scoped and no firmer than its weakest premise; the because, scope and status tests |
+| `scripts/rechain-check.php`      | The mechanical half: invariant counts, label test, paragraph-opener tally, the banned-phrase scan (`--banned=FILE`), British spellings; `first-words`, `closes` and `british` modes |
 | `scripts/rechain-edits.stub.php` | The edit list as a script: one `[$old, $new]` pair per joint, replayed against the live copy, stops unless every anchor matches exactly once              |
 | `adapters/laravel/`              | A working adapter for a Laravel site with a posts table: triage over ssh, draft load, a hash-guarded migration generator, the ship steps                  |
 | `tests/`                         | Pest tests for the checker; `composer install && vendor/bin/pest`                                                                                         |
@@ -72,6 +73,7 @@ Read the article as a chain, one H2 at a time, plus the TL;DR and the FAQ. For e
 
 - **Swap test:** would two adjacent paragraphs survive in the other order? If yes, there is no link.
 - **First-words test:** `php ~/.claude/skills/rechain/scripts/rechain-check.php before.html draft.html first-words`. Each section's first clauses should read as a short argument; a table of contents is a list.
+- **Closes:** `php ~/.claude/skills/rechain/scripts/rechain-check.php before.html draft.html closes`. The last two sentences of each section, with the words that widen a claim marked. Read each against its section with the three tests in `docs/premise.md`.
 - **Label test:** literal "Therefore", "This happened", "So:", "But:", "And then".
 
 Write down each failing joint and the fix it needs. The fixes seen so far, in order of how often they were needed:
@@ -88,7 +90,9 @@ Write down each failing joint and the fix it needs. The fixes seen so far, in or
 
 **Where the chain ends.** Run the payoff test from `docs/reader-payoff.md` on the last block and on each owner line: which of the three, in whose terms, and is every link down to it already on the page. A payoff sitting mid-section or in the FAQ moves to the close; that is a joint edit. An article with no payoff in its copy gets reported, not supplied: a rechain adds no facts.
 
-Say in the report which section needed the most reordering and which payoff the piece ends on.
+**What the chain stands on.** Run the three tests from `docs/premise.md` on each section's closing sentence and each owner line: because (is the reason on the page), scope (does the close cover more than the case shown) and status (is the close worded past its weakest premise). Narrowing a close to its case, or moving a dispute up beside the claim it disputes, is a joint edit. A reason the article does not carry is reported, not supplied.
+
+Say in the report which section needed the most reordering, which payoff the piece ends on, and which closing sentence needed narrowing (or that none did).
 
 ### 3. Write the edits as a script
 

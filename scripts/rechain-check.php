@@ -4,13 +4,15 @@
  * The mechanical half of the causal-chain checks, for the before and draft
  * HTML of one article. Run it directly or through an adapter's wrapper.
  *
- *   php scripts/rechain-check.php BEFORE.html DRAFT.html [checks|first-words|british] [--banned=FILE]
+ *   php scripts/rechain-check.php BEFORE.html DRAFT.html [checks|first-words|closes|british] [--banned=FILE]
  *
  * "checks" prints the invariant counts a rechain must not change, the label
  * test from docs/causal-chain.md, the banned-phrase scan, and the British
  * spellings the house style bans. The last line is the verdict (exit 1 on
  * stop). "first-words" prints the first clause of every paragraph under each
- * H2, which is the first-words test laid out for reading. "british" scans
+ * H2, which is the first-words test laid out for reading. "closes" prints the
+ * last two sentences of each section with the words that widen a claim marked, which
+ * is the scope test from docs/premise.md laid out for reading. "british" scans
  * DRAFT alone (a wrapper passes the hero alt text this way). The swap test
  * stays a reading.
  *
@@ -32,7 +34,7 @@ foreach ($args as $i => $arg) {
 $mode ??= 'checks';
 
 if (! $before || ! $draft || ! is_file($before) || ! is_file($draft)) {
-    fwrite(STDERR, "usage: rechain-check.php BEFORE.html DRAFT.html [checks|first-words|british] [--banned=FILE]\n");
+    fwrite(STDERR, "usage: rechain-check.php BEFORE.html DRAFT.html [checks|first-words|closes|british] [--banned=FILE]\n");
     exit(2);
 }
 
@@ -173,6 +175,93 @@ if ($mode === 'first-words') {
         echo implode("\n", $blocks), "\n";
     }
     echo "\nRead each section top to bottom: it should read as a short argument, not a table of contents.\n";
+    exit(0);
+}
+
+/**
+ * Words that widen a claim (docs/premise.md, the scope test). Marked for a
+ * reading, never counted as a fault: "each" and "will" are often right.
+ */
+const WIDENERS = '~\b(either way|the next|no one|will|every|all|any|each|none|most|anyone|whoever|whenever)\b~iu';
+
+/**
+ * The sentences of a paragraph, in order. Abbreviations, initials, decimals
+ * and clock times ("2:20 a.m. ET") do not end a sentence.
+ *
+ * @return list<string>
+ */
+function sentences(string $paragraph): array
+{
+    $guard = "\u{2024}";
+    $text = preg_replace_callback(
+        '~\b(?:[A-Za-z]\.){2,}|\b(?:v|vs|Mr|Mrs|Ms|Dr|St|No|Inc|Ltd|Co|Corp|Jr|Sr|etc|approx|Fig)\.~u',
+        fn (array $m): string => str_replace('.', $guard, $m[0]),
+        $paragraph,
+    ) ?? $paragraph;
+    $parts = preg_split('~(?<=[.!?])["\'\x{201D}\x{2019})\]]*\K\s+(?=["\'\x{201C}\x{2018}(\[]*[A-Z0-9])~u', $text) ?: [$text];
+
+    return array_values(array_filter(array_map(
+        fn (string $part): string => trim(str_replace($guard, '.', $part)),
+        $parts,
+    ), fn (string $part): bool => $part !== ''));
+}
+
+/**
+ * The prose paragraphs of one section, with everything that is not the
+ * section's own argument removed: figures, accordions, quotes and their
+ * attributions, button rows, tables, lists, and a "Sources:" line.
+ *
+ * @return list<string>
+ */
+function proseParagraphs(string $sectionHtml): array
+{
+    $dom = new DOMDocument;
+    @$dom->loadHTML('<?xml encoding="UTF-8"><div>'.$sectionHtml.'</div>', LIBXML_NOERROR | LIBXML_NOWARNING);
+    $xpath = new DOMXPath($dom);
+    $drop = '//figure|//details|//blockquote|//table|//ul|//ol|//script|//style|//h2'
+        .'|//*[@data-callout="actions" or @data-callout="quote" or @data-callout="quote-with-image"]';
+    foreach (iterator_to_array($xpath->query($drop) ?: []) as $node) {
+        $node->parentNode?->removeChild($node);
+    }
+    $paragraphs = [];
+    foreach ($xpath->query('//p') ?: [] as $p) {
+        $t = trim(preg_replace('~\s+~u', ' ', $p->textContent) ?? '');
+        if ($t === '' || preg_match('~^Sources?:~i', $t)) {
+            continue;
+        }
+        $paragraphs[] = $t;
+    }
+
+    return $paragraphs;
+}
+
+if ($mode === 'closes') {
+    $sections = preg_split('~(?=<h2\b)~i', $d) ?: [$d];
+    foreach ($sections as $section) {
+        $heading = 'Opening (before the first H2)';
+        if (preg_match('~<h2\b[^>]*>(.*?)</h2>~is', $section, $h)) {
+            $heading = trim(preg_replace('~\s+~', ' ', text($h[1])) ?? '');
+        }
+        if (preg_match('~TL;?DR|FAQ|Frequently Asked|Key Takeaways|^Sources\b|^About\b|^Related\b~i', $heading)) {
+            continue;
+        }
+        $paragraphs = proseParagraphs($section);
+        if ($paragraphs === []) {
+            continue;
+        }
+        $tail = sentences(end($paragraphs));
+        if (count($tail) < 2 && count($paragraphs) > 1) {
+            $tail = [...array_slice(sentences($paragraphs[count($paragraphs) - 2]), -1), ...$tail];
+        }
+        $tail = array_slice($tail, -2);
+        $close = (string) array_pop($tail);
+        echo "\n## {$heading}\n";
+        foreach ($tail as $lead) {
+            echo '  before: ', preg_replace(WIDENERS, '[[$1]]', $lead), "\n";
+        }
+        echo '  close:  ', preg_replace(WIDENERS, '[[$1]]', $close), "\n";
+    }
+    echo "\nRead each close against its section: is the reason on the page, does the close cover more than the case shown, and is it worded past its weakest premise? A [[marked]] word widens a claim; it is a prompt to look, not a fault.\n";
     exit(0);
 }
 

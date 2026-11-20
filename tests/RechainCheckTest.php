@@ -164,3 +164,40 @@ it('refuses a missing or empty ban list instead of falling back', function () {
 
     expect($missing)->toBe(2)->and($blank)->toBe(2);
 });
+
+it('prints the last two sentences of each section with the words that widen a claim marked', function () {
+    $draft = <<<'HTML'
+    <p>An agent deleted a database on July 20.</p>
+    <h2>Who Answers</h2>
+    <p>One tribunal held one airline to its chatbot's answer in Moffatt v. Air Canada at 2:20 a.m. ET Friday. A court will find the company either way.</p>
+    <figure><img src="a.webp" alt="a"><figcaption>Every caption is skipped.</figcaption></figure>
+    <div data-callout="actions"><a href="/a">All buttons are skipped</a></div>
+    <h2>One Paragraph</h2>
+    <p>The log covered 37 scans.</p>
+    <p>So the finding holds on our own site.</p>
+    <p>Sources: every source listed here.</p>
+    <h2>Nothing But a Table</h2>
+    <table><tr><td>All rows</td></tr></table>
+    <h2>FAQ</h2>
+    <p>Will every answer be skipped? Yes.</p>
+    HTML;
+
+    [$code, $out] = rechainCheck($draft, $draft, 'closes');
+
+    expect($code)->toBe(0)
+        ->and($out)->toContain("## Opening (before the first H2)\n  close:  An agent deleted a database on July 20.")
+        ->toContain("## Who Answers\n  before: One tribunal held one airline to its chatbot's answer in Moffatt v. Air Canada at 2:20 a.m. ET Friday.\n  close:  A court [[will]] find the company [[either way]].")
+        ->toContain("## One Paragraph\n  before: The log covered 37 scans.\n  close:  So the finding holds on our own site.")
+        ->not->toContain('caption')
+        ->not->toContain('buttons')
+        ->not->toContain('Sources')
+        ->not->toContain('Nothing But a Table')
+        ->not->toContain('## FAQ')
+        ->not->toContain('verdict');
+});
+
+it('leaves the default mode untouched by the closes mode', function () use ($before) {
+    [, $out] = rechainCheck($before, $before);
+
+    expect($out)->toContain('== invariants (before -> draft) ==')->toContain('verdict:')->not->toContain('close:');
+});
