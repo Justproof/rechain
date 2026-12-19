@@ -107,6 +107,16 @@ it('scans a plain string in british mode for the hero alt text', function () {
         ->and($cleanOut)->toContain('none');
 });
 
+it('skips a CamelCase proper noun that hides a British stem across its case join', function () {
+    [$brand, $brandOut] = rechainCheck('x', 'Many counties use OKCountyRecords.com for deeds', 'british');
+    [$caps, $capsOut] = rechainCheck('x', 'THE DATA CENTRE', 'british');
+
+    expect($brand)->toBe(0)
+        ->and($brandOut)->toContain('none')
+        ->and($caps)->toBe(1)
+        ->and($capsOut)->toContain('"CENTRE"');
+});
+
 it('reads the project ban list: since-stamped hard entries, once entries and the allow list', function () {
     $flags = ['--banned='.__DIR__.'/fixtures/banned-phrases.md'];
     $html = '<p>Something smells off on the landing screen.</p><p>It actually works. It actually ships.</p><p>See the Honest Signals Report and the landing page.</p>';

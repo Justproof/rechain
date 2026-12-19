@@ -110,6 +110,13 @@ if ($bannedFile !== null) {
 
 $british = '~\b\w*(?:centre|colour|favour|behaviour|neighbour|honour|labour|organis|analys(?:e|ed|ing)\b|licence|programme|grey|fibre|metre|litre|defence|offence|catalogue|optimis|recognis|realis(?!t)|minimis|maximis|prioritis|summaris|standardis|utilis|customis|labell|modell|travell|cancell|judgement|towards|whilst|amongst|cheque|tyre|kerb|aluminium|manoeuvre)\w*~i';
 
+/**
+ * A CamelCase token (OKCountyRecords, a brand or a domain) is a proper noun, and
+ * a stem found across its case join ("CountyRecords" holds "tyre") is not a
+ * spelling. All-caps and lowercase words are still scanned.
+ */
+$isWord = static fn (string $token): bool => preg_match('~[a-z][A-Z]~', $token) !== 1;
+
 $b = (string) file_get_contents($before);
 $d = (string) file_get_contents($draft);
 
@@ -128,12 +135,18 @@ function wordCount(string $html): int
     return str_word_count(text($html));
 }
 
-/** @return list<string> lines of "context" for every match of $re in $text */
-function hits(string $text, string $re): array
+/**
+ * @param  (callable(string): bool)|null  $keep  drops a match when it returns false
+ * @return list<string> lines of "context" for every match of $re in $text
+ */
+function hits(string $text, string $re, ?callable $keep = null): array
 {
     preg_match_all($re, $text, $m, PREG_OFFSET_CAPTURE);
     $out = [];
     foreach ($m[0] as [$match, $offset]) {
+        if ($keep !== null && ! $keep($match)) {
+            continue;
+        }
         $start = max(0, $offset - 45);
         $snippet = substr($text, $start, strlen($match) + 90);
         $snippet = trim(preg_replace('~\s+~', ' ', $snippet) ?? $snippet);
@@ -144,7 +157,7 @@ function hits(string $text, string $re): array
 }
 
 if ($mode === 'british') {
-    $britishHits = hits(text($d), $british);
+    $britishHits = hits(text($d), $british, $isWord);
     echo $britishHits === [] ? "none\n" : '  '.implode("\n  ", $britishHits)."\n";
     exit($britishHits === [] ? 0 : 1);
 }
@@ -390,7 +403,7 @@ if ($onceOver > 0) {
 echo "\n== British spellings (house style is US English, alt text included) ==\n";
 $noUrls = preg_replace('~\b(?:href|src|srcset|data-term)="[^"]*"~i', '', $d) ?? $d;
 $altText = preg_match_all('~\b(?:alt|title)="([^"]*)"~i', $d, $altMatches) ? implode(' ', $altMatches[1]) : '';
-$britishHits = hits(text($noUrls).' '.$altText, $british);
+$britishHits = hits(text($noUrls).' '.$altText, $british, $isWord);
 if ($britishHits === []) {
     echo "none\n";
 } else {
