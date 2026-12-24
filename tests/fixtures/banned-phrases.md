@@ -12,6 +12,8 @@ re:\blanding\b(?!\s+pages?)
 
 ```banned-once
 actually
+# The pilcrow is the block-edge mark: this entry also matches at the start of a paragraph or list item
+re:(?:^|[.!?:;¶]\s+)here(?: is|'s)\b
 ```
 
 ```banned-allow

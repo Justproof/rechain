@@ -56,6 +56,12 @@ const BUILT_IN_HARD = [
 ];
 
 /**
+ * Stands in the scanned text where a block element (paragraph, heading, list
+ * item, cell) opened or closed. Stripped from the hits that are printed.
+ */
+const BLOCK_EDGE = "\u{00B6}";
+
+/**
  * Parses a ban-list file. A since:STAMP prefix is dropped: it exists to spare
  * old shipped copy, and a draft is new copy.
  *
@@ -149,7 +155,8 @@ function hits(string $text, string $re, ?callable $keep = null): array
         }
         $start = max(0, $offset - 45);
         $snippet = substr($text, $start, strlen($match) + 90);
-        $snippet = trim(preg_replace('~\s+~', ' ', $snippet) ?? $snippet);
+        $snippet = trim(preg_replace('~\s+~', ' ', str_replace(BLOCK_EDGE, ' ', $snippet)) ?? $snippet, " \xC2\xB6");
+        $match = trim(preg_replace('~\s+~', ' ', str_replace(BLOCK_EDGE, ' ', $match)) ?? $match);
         $out[] = sprintf('"%s"  ...%s...', $match, $snippet);
     }
 
@@ -358,6 +365,10 @@ foreach ($openers as $word => $n) {
 echo "\n== banned phrases (".($bannedFile !== null ? $bannedFile : 'built-in hard list; pass --banned=FILE for the project\'s own').") ==\n";
 // Quotes, code and citations are someone else's words, so they are not scanned.
 $scannable = preg_replace('~<(script|style|pre|code|blockquote|q|cite)\b[^>]*>.*?</\1>~is', ' ', $d) ?? $d;
+// A block tag leaves a mark, so an entry can put the mark in a class to match the
+// start of a paragraph or list item. A heading has no closing punctuation, and
+// without the mark the paragraph after it would read as mid-sentence.
+$scannable = preg_replace('~</?(?:p|li|ul|ol|h[1-6]|div|section|article|table|tr|td|th|dt|dd|figcaption|figure|summary|details|br)\b[^>]*>~i', ' '.BLOCK_EDGE.' ', $scannable) ?? $scannable;
 $scannable = preg_replace('~<[^>]*>~', ' ', $scannable) ?? $scannable;
 $scannable = html_entity_decode($scannable, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 $scannable = str_replace(["\u{2019}", "\u{2018}", "\u{00A0}"], ["'", "'", ' '], $scannable);

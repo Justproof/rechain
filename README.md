@@ -81,7 +81,7 @@ Search Engine Land
 ```
 ````
 
-Quotes, code, citations and `<script>`/`<style>` are skipped. If your project tests its copy against the same file, the checker and the test can no longer disagree.
+Quotes, code, citations and `<script>`/`<style>` are skipped. Each block tag (`p`, `li`, headings, `div`, table cells, `figcaption`, `summary`, `br`) leaves a `¶` mark in the scanned text, so a `re:` entry can match the start of a paragraph or list item by putting the mark in a class: `re:(?:^|[.!?:;¶]\s+)here(?: is|'s)\b`. A heading carries no closing punctuation, so without the mark the paragraph after it reads as mid-sentence. A phrase does not match across a mark, and the mark is stripped from the hits the checker prints. If your project tests its copy against the same file, the checker and the test can no longer disagree.
 
 ## Use it on a site
 

@@ -143,6 +143,30 @@ it('allows one hit of a once entry', function () {
         ->and($out)->toContain('verdict: ready');
 });
 
+it('sees an opener that starts a paragraph after a heading or starts a list item', function () {
+    $flags = ['--banned='.__DIR__.'/fixtures/banned-phrases.md'];
+    $blockStarts = '<p>Here is the log line.</p><h2>What the log shows</h2><p>Here is the fix</p><ul><li>Here\'s the rest</li></ul>';
+    $midSentence = '<p>Here is the log line. If the key expired, <strong>here is</strong> the fix, and here\'s the rest.</p>';
+
+    [$code, $out] = rechainCheck($blockStarts, $blockStarts, 'checks', $flags);
+    [$midCode] = rechainCheck($midSentence, $midSentence, 'checks', $flags);
+
+    expect($code)->toBe(1)
+        ->and($out)->toContain('once  3 hits, one allowed:')
+        ->toContain('"Here is"  ...')
+        ->not->toContain("\u{00B6} Here")
+        ->and($midCode)->toBe(0);
+});
+
+it('does not join a banned phrase across two blocks', function () {
+    $flags = ['--banned='.__DIR__.'/fixtures/banned-phrases.md'];
+    $split = '<p>The sign said landing</p><p>screen ahead, to be</p><p>honest about it would help.</p>';
+
+    [, $out] = rechainCheck($split, $split, 'checks', $flags);
+
+    expect($out)->toContain('hard  "landing"')->toContain('hard  "honest"')->toContain('2 hard-banned phrase(s)');
+});
+
 it('skips quotes and code when scanning for banned phrases', function () {
     $html = '<blockquote>To be honest, it smells.</blockquote><p><code>honest()</code> returns true.</p>';
 
